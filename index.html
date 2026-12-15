@@ -161,6 +161,9 @@ section{margin-top:88px}
 .pfv{display:flex;flex-direction:column;gap:16px}
 .pfv .pfi{width:min(100%,calc(80vh*var(--r,1.7778)));height:auto;scroll-snap-align:none}
 .pfv .pfi{cursor:pointer}
+.pfy.playing{cursor:default}
+.pfy iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pfy img{object-fit:cover}
 .pfpl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .2s}
 .pfpl::before{content:'';width:56px;height:56px;border-radius:50%;background:rgba(20,22,28,.6) no-repeat center/24px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M8 5v14l11-7z'/%3E%3C/svg%3E")}
 .pfi.playing .pfpl{opacity:0}
@@ -490,7 +493,7 @@ const PF=[],PF_GROUPS=[
 {prefix:'illust',label:'ILLUST',title:'캐릭터 일러스트',ext:'png',kind:'img'},
 {prefix:'drawing',label:'DRAWING',title:'일러스트',ext:'png',kind:'img'},
 {prefix:'live',label:'LIVE2D',title:'Live2D 리깅',ext:'mp4',kind:'video'},
-{prefix:'showcase',label:'SHOWCASE',title:'Live2D 쇼케이스',ext:'mp4',kind:'video',vertical:true,alt:true},
+{prefix:'showcase',label:'SHOWCASE',title:'Live2D 쇼케이스',yt:true},
 {prefix:'design',label:'DESIGN',title:'디자인',ext:'png',kind:'img'}
 ];
 let pi=0,pfDone=false;
@@ -501,13 +504,30 @@ function pfMedia(item,lightbox=false){
     : `<img src="${item.s}" alt="${t(item.title)}">`;
 }
 let PV=[],pfMoved=false,pfDrag=null;
+/* ============================================================
+   Live2D 쇼케이스 (유튜브)  ─  영상 추가는 아래 목록에 URL만 한 줄씩!
+   일반 영상, youtu.be 단축 링크, 쇼츠(shorts) 링크 모두 가능해요.
+   ============================================================ */
+const SHOWCASE=[
+  'https://youtu.be/ULs6-krI2so',
+  // 'https://www.youtube.com/shorts/XXXXXXXXXXX',
+];
+function ytParse(u){
+  const m=String(u).trim().match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/);
+  return m?{id:m[1],short:/\/shorts\//.test(u)}:null;
+}
+const ytThumb=id=>`<img src="https://i.ytimg.com/vi/${id}/maxresdefault.jpg" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${id}/hqdefault.jpg'"><span class="pfpl"></span>`;
+function scHtml(x){
+  const L=SHOWCASE.map(ytParse).filter(Boolean);if(!L.length)return'';
+  return `<div class="pfr"><div class="pfrh"><small>${x.label}</small><b>${t(x.title)}</b><em>${L.length}</em></div><div class="pfv">${L.map((v,i)=>`<button class="pfi pfy" data-id="${v.id}" style="aspect-ratio:${v.short?'9/16':'16/9'};--r:${v.short?.5625:1.7778}" aria-label="${t(x.title)} ${i+1}">${ytThumb(v.id)}</button>`).join('')}</div></div>`;
+}
 function pfR(){
   const g=$('#pfg'),sv={};
   g.querySelectorAll('.pfs').forEach(e=>sv[e.dataset.c]=e.scrollLeft);
-  if(!PF.length){g.innerHTML=pfDone?`<div class="pfe">${t('등록된 포트폴리오가 없습니다.')}</div>`:'';return}
+  if(!PF.length&&!SHOWCASE.length){g.innerHTML=pfDone?`<div class="pfe">${t('등록된 포트폴리오가 없습니다.')}</div>`:'';return}
   g.innerHTML=PF_GROUPS.map(x=>{
+    if(x.yt)return scHtml(x);
     const L=PF.filter(i=>i.prefix===x.prefix);if(!L.length)return'';
-    if(x.vertical)return `<div class="pfr"><div class="pfrh"><small>${x.label}</small><b>${t(x.title)}</b><em>${L.length}</em></div><div class="pfv">${L.map((it,i)=>`<button class="pfi" data-c="${x.prefix}" data-i="${i}" style="aspect-ratio:${it.w||16}/${it.h||9};--r:${((it.w||16)/(it.h||9)).toFixed(4)}" aria-label="${t(x.title)} ${it.num}"><video src="${it.s}#t=0.1" loop playsinline preload="metadata"></video><span class="pfpl"></span></button>`).join('')}</div></div>`;
     return `<div class="pfr"><div class="pfrh"><small>${x.label}</small><b>${t(x.title)}</b><em>${L.length}</em><div class="pfa"><button data-d="-1" aria-label="${t('이전')}">‹</button><button data-d="1" aria-label="${t('다음')}">›</button></div></div><div class="pfs" data-c="${x.prefix}">${L.map((it,i)=>`<button class="pfi" data-c="${x.prefix}" data-i="${i}" style="aspect-ratio:${it.w||3}/${it.h||4}" aria-label="${t(x.title)} ${it.num}">${it.kind==='video'?`<video src="${it.s}#t=0.1" autoplay muted loop playsinline preload="auto"></video>`:`<img src="${it.s}" alt="" loading="lazy" decoding="async" draggable="false">`}</button>`).join('')}</div></div>`}).join('');
   g.querySelectorAll('.pfs').forEach(e=>{if(sv[e.dataset.c])e.scrollLeft=sv[e.dataset.c]});
 }
@@ -517,10 +537,9 @@ $('#pfg').onclick=e=>{
   if(a){const r=a.closest('.pfr').querySelector('.pfs');r.scrollBy({left:+a.dataset.d*r.clientWidth*.8,behavior:'smooth'});return}
   const b=e.target.closest('.pfi');
   if(!b)return;
-  if(b.closest('.pfv')){
-    const v=b.querySelector('video');
-    $('#pfg').querySelectorAll('.pfv .pfi.playing').forEach(o=>{if(o!==b){o.classList.remove('playing');o.querySelector('video').pause()}});
-    if(v.paused){v.muted=false;v.play().then(()=>b.classList.add('playing')).catch(()=>{})}else{v.pause();b.classList.remove('playing')}
+  if(b.classList.contains('pfy')){
+    $('#pfg').querySelectorAll('.pfy.playing').forEach(o=>{if(o!==b){o.classList.remove('playing');o.innerHTML=ytThumb(o.dataset.id)}});
+    if(!b.classList.contains('playing')){b.classList.add('playing');b.innerHTML=`<iframe src="https://www.youtube.com/embed/${b.dataset.id}?autoplay=1&rel=0&playsinline=1" title="Live2D showcase" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}
     return
   }
   if(pfMoved){pfMoved=false;return}
@@ -560,7 +579,7 @@ async function pfTry(group,num,nm){
   });
 }
 async function pfLoad(){
-  const res=await Promise.all(PF_GROUPS.map(async g=>{const a=[];for(let n=1;n<=300;n++){const it=await pfProbe(g,n);if(!it)break;a.push(it)}return a}));
+  const res=await Promise.all(PF_GROUPS.filter(g=>!g.yt).map(async g=>{const a=[];for(let n=1;n<=300;n++){const it=await pfProbe(g,n);if(!it)break;a.push(it)}return a}));
   PF.length=0;res.forEach(a=>PF.push(...a));
   pi=0;pfDone=true;pfR();
 }
