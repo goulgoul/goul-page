@@ -518,7 +518,7 @@ function ytParse(u){
 }
 const ytThumb=id=>`<img src="https://i.ytimg.com/vi/${id}/maxresdefault.jpg" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${id}/hqdefault.jpg'"><span class="pfpl"></span>`;
 function scHtml(x){
-  const L=SHOWCASE.map(ytParse).filter(Boolean);if(!L.length)return'';
+  const L=SHOWCASE.map(ytParse).filter(Boolean).reverse();if(!L.length)return'';
   return `<div class="pfr"><div class="pfrh"><small>${x.label}</small><b>${t(x.title)}</b><em>${L.length}</em></div><div class="pfv">${L.map((v,i)=>`<button class="pfi pfy" data-id="${v.id}" style="aspect-ratio:${v.short?'9/16':'16/9'};--r:${v.short?.5625:1.7778}" aria-label="${t(x.title)} ${i+1}">${ytThumb(v.id)}</button>`).join('')}</div></div>`;
 }
 function pfR(){
@@ -580,7 +580,7 @@ async function pfTry(group,num,nm){
 }
 async function pfLoad(){
   const res=await Promise.all(PF_GROUPS.filter(g=>!g.yt).map(async g=>{const a=[];for(let n=1;n<=300;n++){const it=await pfProbe(g,n);if(!it)break;a.push(it)}return a}));
-  PF.length=0;res.forEach(a=>PF.push(...a));
+  PF.length=0;res.forEach(a=>PF.push(...a.reverse()));
   pi=0;pfDone=true;pfR();
 }
 
